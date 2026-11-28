@@ -8,7 +8,8 @@ from pathlib import Path
 
 # Sin .env se usan valores de mentira (las pruebas con sesión falsa no los necesitan).
 # Con .env se respeta, para que test_integracion.py pueda conectarse a tu Neo4j local.
-if not (Path(__file__).resolve().parents[3] / ".env").exists():
+_carpetas = Path(__file__).resolve().parents
+if not (_carpetas[min(3, len(_carpetas) - 1)] / ".env").exists():
   os.environ.setdefault("NEO4J_PASSWORD", "contrasena-de-prueba")
   os.environ.setdefault("JWT_SECRET", "x" * 40)
 
