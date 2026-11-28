@@ -696,6 +696,20 @@ Al crear `CONECTA_CON`, usar `MERGE` **sin dirección** para no duplicar la rela
 
 ---
 
+## Notas de implementación del servicio de usuarios
+
+Casos que el contrato no cubría y cómo los resuelve `backend/usuarios/`. No cambian ninguna ruta, entrada ni respuesta de las secciones anteriores.
+
+- **Fechas:** se responden en UTC con `Z` (`2026-11-20T15:00:00Z`), como en las convenciones.
+- **`PATCH /api/usuarios/me`:** solo `foto_url` admite `null` (quita la foto). `null` en `nombre`, `apellido`, `bio`, `semestre` o `intereses` responde `422`. Los intereses repetidos se ignoran.
+- **`GET /api/usuarios/{id}/publicaciones`:** `404` "El usuario no existe" si la persona no existe.
+- **`GET /api/busqueda/usuarios`:** el texto se parte en palabras y cada una es un prefijo, todas obligatorias (`ana per` busca `ana*` y `per*`). Si `q` solo trae símbolos responde la página vacía. El índice distingue tildes: `perez` no encuentra `Pérez`.
+- **`GET /api/conexiones`:** `desde` es la fecha en que se envió la solicitud (aceptar solo cambia `estado`). Las solicitudes se ordenan de la más reciente a la más antigua.
+- **`PATCH /api/publicaciones/{id}`:** responde `200` con la `Publicacion` actualizada. `contenido`, `enlace` y `actividad` no admiten `null` (`422`); borrar el texto es `"contenido": ""`. `enlace` solo se edita en `MATERIAL` y `actividad` solo en `BUSCA_GRUPO` (`400` en otro tipo). `enlace` acepta solo `http` o `https`. En las publicaciones de curso el texto es obligatorio, así que dejarlo vacío responde `400` "El contenido de esta publicación es obligatorio".
+- **`PATCH .../comentarios/{cid}`:** responde `200` con el `Comentario` actualizado. `404` "El comentario no existe" si el comentario no es de esa publicación.
+- **Comentarios y "me gusta":** `404` "La publicación no existe" si la publicación no existe. El comentario en un `BUSCA_GRUPO` sin ser inscrito ni autor responde `403` "Solo los inscritos en el curso pueden comentar".
+- **Texto vacío con imagen:** una publicación o comentario solo con imágenes se guarda con `contenido: ""`.
+
 ## Cursos: inscripción, estrellas, muro y grupos
 
 ### `GET /api/cursos/mios`
