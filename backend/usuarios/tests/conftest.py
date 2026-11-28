@@ -45,11 +45,11 @@ class SesionFalsa:
     self.reglas.append((fragmento, filas))
     return self
 
-  def run(self, consulta, parameters=None, **params):
-    params = {**(parameters or {}), **params}
-    self.consultas.append((consulta, params))
+  def run(self, _texto, _parametros=None, /, **params):
+    params = {**(_parametros or {}), **params}
+    self.consultas.append((_texto, params))
     for fragmento, filas in self.reglas:
-      if fragmento in consulta:
+      if fragmento in _texto:
         return Resultado(filas(params) if callable(filas) else filas)
     return Resultado([])
 
