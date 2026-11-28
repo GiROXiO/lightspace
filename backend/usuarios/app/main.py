@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException
 from neo4j import Session
 
-from . import auth, busqueda, catalogos, conexiones, db, usuarios
+from . import auth, busqueda, catalogos, conexiones, db, publicaciones, usuarios
 from .config import settings
 from .logica import aplicar_logica
 from .schema import aplicar_esquema
@@ -36,6 +36,7 @@ app.include_router(auth.router)
 app.include_router(catalogos.router)
 app.include_router(usuarios.router)
 app.include_router(conexiones.router)
+app.include_router(publicaciones.router)
 app.include_router(busqueda.router)
 
 

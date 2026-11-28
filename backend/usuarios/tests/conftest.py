@@ -4,9 +4,13 @@ Sirven para validar entradas, permisos, códigos de error y forma de las respues
 Lo que hacen las consultas Cypher se verifica en Neo4j Browser y con test_integracion.py.
 """
 import os
+from pathlib import Path
 
-os.environ.setdefault("NEO4J_PASSWORD", "contrasena-de-prueba")
-os.environ.setdefault("JWT_SECRET", "x" * 40)
+# Sin .env se usan valores de mentira (las pruebas con sesión falsa no los necesitan).
+# Con .env se respeta, para que test_integracion.py pueda conectarse a tu Neo4j local.
+if not (Path(__file__).resolve().parents[3] / ".env").exists():
+  os.environ.setdefault("NEO4J_PASSWORD", "contrasena-de-prueba")
+  os.environ.setdefault("JWT_SECRET", "x" * 40)
 
 import pytest
 from fastapi.testclient import TestClient
@@ -39,6 +43,7 @@ class SesionFalsa:
 
   def __init__(self):
     self.reglas = []
+    self.base = []
     self.consultas = []
 
   def cuando(self, fragmento, filas):
@@ -58,6 +63,10 @@ class SesionFalsa:
 
   execute_read = execute_write
 
+  def reiniciar(self):
+    """Descarta las reglas de la prueba y deja solo la base (el usuario autenticado existe)."""
+    self.reglas = list(self.base)
+
   def con(self, fragmento):
     """Parámetros de las consultas ejecutadas que contienen el fragmento."""
     return [p for c, p in self.consultas if fragmento in c]
@@ -68,6 +77,7 @@ def sesion():
   falsa = SesionFalsa()
   # Todas las rutas protegidas comprueban que el usuario exista
   falsa.cuando("MATCH (u:Usuario {id: $uid}) RETURN u.id AS id", [{"id": UID}])
+  falsa.base = list(falsa.reglas)
   app.dependency_overrides[db.get_session] = lambda: falsa
   yield falsa
   app.dependency_overrides.clear()
