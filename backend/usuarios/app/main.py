@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException
 from neo4j import Session
 
-from . import db
+from . import auth, db
 from .config import settings
 from .logica import aplicar_logica
 from .schema import aplicar_esquema
@@ -31,6 +31,8 @@ app = FastAPI(
   openapi_url="/api/openapi.json",
   lifespan=lifespan,
 )
+
+app.include_router(auth.router)
 
 
 @app.get("/health", tags=["Estado"])
