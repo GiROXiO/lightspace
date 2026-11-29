@@ -14,7 +14,10 @@ type Tipo = Exclude<TipoPublicacion, "GENERAL">;
 
 const TIPOS: Record<Tipo, { texto: string; ayuda: string }> = {
   PREGUNTA: { texto: "Pregunta", ayuda: "¿Qué quieres preguntar?" },
-  MATERIAL: { texto: "Material", ayuda: "¿Qué material compartes?" },
+  MATERIAL: {
+    texto: "Material",
+    ayuda: "Describe el material o pega un enlace; también puedes compartir solo una imagen.",
+  },
   BUSCA_GRUPO: { texto: "Busco grupo", ayuda: "Cuenta qué grupo buscas" },
 };
 
@@ -39,7 +42,7 @@ function Formulario({ cursoId, tipos }: { cursoId: string; tipos: Tipo[] }) {
           tipo: actual,
           contenido: contenido.trim(),
           imagenes: imagenes.urls,
-          enlace: actual === "MATERIAL" ? enlace.trim() : null,
+          enlace: actual === "MATERIAL" ? enlace.trim() || null : null,
           actividad: actual === "BUSCA_GRUPO" ? actividad.trim() : null,
           cupos: actual === "BUSCA_GRUPO" ? cupos : null,
         },
@@ -77,7 +80,7 @@ function Formulario({ cursoId, tipos }: { cursoId: string; tipos: Tipo[] }) {
       <Textarea
         aria-label="Publicar en el curso"
         placeholder={TIPOS[actual].ayuda}
-        required
+        required={actual !== "MATERIAL"}
         maxLength={2000}
         value={contenido}
         onChange={(e) => setContenido(e.target.value)}
@@ -85,9 +88,8 @@ function Formulario({ cursoId, tipos }: { cursoId: string; tipos: Tipo[] }) {
       {actual === "MATERIAL" && (
         <Input
           type="url"
-          aria-label="Enlace del material"
-          placeholder="https://..."
-          required
+          aria-label="Enlace opcional del material"
+          placeholder="Enlace opcional: https://..."
           pattern="https?://.+"
           value={enlace}
           onChange={(e) => setEnlace(e.target.value)}
@@ -128,7 +130,13 @@ function Formulario({ cursoId, tipos }: { cursoId: string; tipos: Tipo[] }) {
         <BotonImagen imagenes={imagenes} />
         <Button
           type="submit"
-          disabled={!contenido.trim() || imagenes.subiendo || cambio.isPending}
+          disabled={
+            (actual === "MATERIAL"
+              ? !contenido.trim() && !enlace.trim() && imagenes.urls.length === 0
+              : !contenido.trim()) ||
+            imagenes.subiendo ||
+            cambio.isPending
+          }
         >
           {cambio.isPending ? "Publicando..." : "Publicar"}
         </Button>

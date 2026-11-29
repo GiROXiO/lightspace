@@ -4,11 +4,14 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from . import imagenes
+from . import imagenes, previews
 from .config import settings
 from .seguridad import get_usuario_actual
 
 router = APIRouter(prefix="/api/archivos", tags=["Archivos"])
+
+# Se registra antes de /{nombre}, que también acepta una sola palabra.
+router.include_router(previews.router)
 
 # Solo se aceptan estos nombres: así nadie puede pedir rutas como ../../algo
 NOMBRE_SUBIDA = re.compile(r"[0-9a-f]{32}(_mini)?\.webp")

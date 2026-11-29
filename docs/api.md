@@ -705,7 +705,7 @@ Casos que el contrato no cubría y cómo los resuelve `backend/usuarios/`. No ca
 - **`GET /api/usuarios/{id}/publicaciones`:** `404` "El usuario no existe" si la persona no existe.
 - **`GET /api/busqueda/usuarios`:** el texto se parte en palabras y cada una es un prefijo, todas obligatorias (`ana per` busca `ana*` y `per*`). Si `q` solo trae símbolos responde la página vacía. El índice distingue tildes: `perez` no encuentra `Pérez`.
 - **`GET /api/conexiones`:** `desde` es la fecha en que se envió la solicitud (aceptar solo cambia `estado`). Las solicitudes se ordenan de la más reciente a la más antigua.
-- **`PATCH /api/publicaciones/{id}`:** responde `200` con la `Publicacion` actualizada. `contenido`, `enlace` y `actividad` no admiten `null` (`422`); borrar el texto es `"contenido": ""`. `enlace` solo se edita en `MATERIAL` y `actividad` solo en `BUSCA_GRUPO` (`400` en otro tipo). `enlace` acepta solo `http` o `https`. En las publicaciones de curso el texto es obligatorio, así que dejarlo vacío responde `400` "El contenido de esta publicación es obligatorio".
+- **`PATCH /api/publicaciones/{id}`:** responde `200` con la `Publicacion` actualizada. `contenido`, `enlace` y `actividad` no admiten `null` (`422`); borrar el texto es `"contenido": ""`. `enlace` solo se edita en `MATERIAL` y `actividad` solo en `BUSCA_GRUPO` (`400` en otro tipo). `enlace` acepta solo `http` o `https`. En `MATERIAL`, el texto puede quedar vacío si la publicación conserva una imagen o un enlace. En `PREGUNTA` y `BUSCA_GRUPO`, el texto sigue siendo obligatorio.
 - **`PATCH .../comentarios/{cid}`:** responde `200` con el `Comentario` actualizado. `404` "El comentario no existe" si el comentario no es de esa publicación.
 - **Comentarios y "me gusta":** `404` "La publicación no existe" si la publicación no existe. El comentario en un `BUSCA_GRUPO` sin ser inscrito ni autor responde `403` "Solo los inscritos en el curso pueden comentar".
 - **Texto vacío con imagen:** una publicación o comentario solo con imágenes se guarda con `contenido: ""`.
@@ -740,11 +740,13 @@ Lista (sin paginar) de los cursos en los que estoy matriculado en el periodo vig
 }
 ```
 
-| Tipo          | Quién puede publicar   | Campos obligatorios además de `contenido` |
-| ------------- | ---------------------- | ----------------------------------------- |
-| `MATERIAL`    | Inscritos              | `enlace` (URL)                            |
-| `PREGUNTA`    | Inscritos y seguidores | ninguno                                   |
-| `BUSCA_GRUPO` | Inscritos              | `actividad`, `cupos` (1 a 10)             |
+| Tipo          | Quién puede publicar   | Requisitos                                                               |
+| ------------- | ---------------------- | ------------------------------------------------------------------------ |
+| `MATERIAL`    | Inscritos              | Al menos uno: texto, imagen o `enlace` (URL http/https)                 |
+| `PREGUNTA`    | Inscritos y seguidores | `contenido`                                                              |
+| `BUSCA_GRUPO` | Inscritos              | `contenido`, `actividad`, `cupos` (1 a 10)                              |
+
+En un `MATERIAL`, `enlace` es opcional. Se puede compartir solo una imagen o pegar un enlace como texto en `contenido`.
 
 Errores: `403` sin permiso; `404`; `422`.
 
@@ -851,8 +853,11 @@ Las imágenes se suben **primero** al servicio de archivos; este devuelve una di
 | Ruta                                  | Sesión | Qué hace             |
 | ------------------------------------- | ------ | -------------------- |
 | `POST /api/archivos`                  | Sí     | Sube una imagen      |
+| `GET /api/archivos/preview?url=...`   | Sí     | Lee metadatos de un enlace social |
 | `GET /api/archivos/{nombre}`          | No     | Devuelve una imagen  |
 | `GET /api/archivos/portadas/{nombre}` | No     | Devuelve una portada |
+
+`GET /api/archivos/preview` usa las etiquetas Open Graph (con fallback a Twitter Cards y `<title>`; para YouTube también consulta oEmbed cuando falta el título o la miniatura) y devuelve `url`, `titulo`, `descripcion`, `imagen` y `sitio`. Solo admite páginas públicas de YouTube, Vimeo, TikTok, X/Twitter, Instagram/Threads, Facebook, LinkedIn, Reddit, Spotify, SoundCloud, Discord, Twitch, Telegram y Pinterest. La respuesta se cachea en memoria durante una hora; si el proveedor bloquea el acceso o no publica metadatos, la interfaz conserva el enlace normal. Se limita el tamaño de HTML, el tiempo de espera y las redirecciones, y se rechazan destinos que resuelven a direcciones privadas.
 
 `POST /api/archivos` recibe `multipart/form-data` con el campo `archivo`. Respuesta `201`:
 

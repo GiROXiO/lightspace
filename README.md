@@ -347,7 +347,7 @@ Cada integrante trabaja a su ritmo, pero debe llegar a cada corte con lo suyo te
 | 4       | Lunes 30 de noviembre    | Versión candidata                                                                                 |
 | Entrega | Miércoles 2 de diciembre | Entrega final                                                                                     |
 
-Lo que falta para la versión candidata: los endpoints de usuarios, cursos, y recomendaciones y notificaciones; conectar el frontend con ellos (`VITE_USAR_MOCKS=false`); las pruebas y el informe.
+Implementación de endpoints de usuarios, cursos, recomendaciones y notificaciones ya está en el backend. Para la versión candidata falta levantar la integración real con `VITE_USAR_MOCKS=false`, validar los flujos contra Neo4j y completar las pruebas y el informe.
 
 ## Comandos útiles
 
@@ -409,8 +409,9 @@ Lo que falta para la versión candidata: los endpoints de usuarios, cursos, y re
 - [x] Frontend base
 - [x] Pantallas del frontend (con datos simulados)
 - [x] Frontend en Docker
-- [ ] Endpoints de usuarios
-- [ ] Endpoints de cursos
-- [ ] Endpoints de recomendaciones y notificaciones
+- [x] Implementación de endpoints de usuarios
+- [x] Implementación de endpoints de cursos
+- [x] Implementación de endpoints de recomendaciones y notificaciones
 - [ ] Frontend conectado al backend real
+- [ ] Flujos de backend validados con Swagger y Neo4j
 - [ ] Pruebas automatizadas e informe
