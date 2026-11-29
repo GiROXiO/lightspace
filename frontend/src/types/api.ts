@@ -127,6 +127,14 @@ export interface Publicacion {
   imagenes: string[];
 }
 
+export interface VistaPreviaEnlace {
+  url: string;
+  titulo: string | null;
+  descripcion: string | null;
+  imagen: string | null;
+  sitio: string;
+}
+
 export interface Comentario {
   id: string;
   contenido: string;

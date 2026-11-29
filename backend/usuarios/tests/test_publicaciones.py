@@ -19,11 +19,15 @@ def publicacion(**extra):
 
 
 # Publicación existente, escrita por el autor indicado
-def con_publicacion(sesion, tipo="GENERAL", autor_id=UID, imagenes=0):
-  sesion.cuando("RETURN autor.id AS autor_id, p.tipo AS tipo", [{"autor_id": autor_id, "tipo": tipo}])
+def con_publicacion(sesion, tipo="GENERAL", autor_id=UID, imagenes=0, enlace=None):
+  sesion.cuando("RETURN autor.id AS autor_id, p.tipo AS tipo", [{
+    "autor_id": autor_id,
+    "tipo": tipo,
+    "enlace": enlace,
+    "total_imagenes": imagenes,
+  }])
   sesion.cuando("MATCH (a:Usuario)-[:PUBLICO]->(:Publicacion {id: $pid}) RETURN a.id", [{"autor_id": autor_id}])
-  sesion.cuando("size(coalesce(p.imagenes, []))", [{"total": imagenes}])
-  sesion.cuando("RETURN p {", [publicacion(tipo=tipo)])
+  sesion.cuando("RETURN p {", [publicacion(tipo=tipo, enlace=enlace)])
 
 
 def test_requieren_sesion(cliente):
@@ -134,6 +138,22 @@ def test_editar_puede_quitar_texto_si_tiene_imagenes(cliente, sesion, cabeceras)
 def test_editar_publicacion_de_curso_exige_texto(cliente, sesion, cabeceras):
   con_publicacion(sesion, tipo="PREGUNTA", imagenes=2)
   assert cliente.patch("/api/publicaciones/p-1", headers=cabeceras, json={"contenido": ""}).status_code == 400
+
+
+def test_editar_material_puede_quitar_texto_si_conserva_imagen_o_enlace(cliente, sesion, cabeceras):
+  for imagenes, enlace in ((1, None), (0, "https://ejemplo.edu/material")):
+    sesion.reiniciar()
+    con_publicacion(sesion, tipo="MATERIAL", imagenes=imagenes, enlace=enlace)
+    r = cliente.patch("/api/publicaciones/p-1", headers=cabeceras, json={"contenido": "  "})
+    assert r.status_code == 200
+    assert sesion.con("SET p += $cambios")[0]["cambios"] == {"contenido": ""}
+
+
+def test_editar_material_no_puede_quedar_vacio_sin_imagen_ni_enlace(cliente, sesion, cabeceras):
+  con_publicacion(sesion, tipo="MATERIAL", imagenes=0)
+  r = cliente.patch("/api/publicaciones/p-1", headers=cabeceras, json={"contenido": "  "})
+  assert (r.status_code, r.json()["detail"]) == (400, "El material no puede quedar vacío")
+  assert not sesion.con("SET p += $cambios")
 
 
 def test_editar_campos_de_otro_tipo(cliente, sesion, cabeceras):

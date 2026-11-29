@@ -46,6 +46,7 @@ services:
     volumes:
       - ./backend/usuarios/app:/app/app
       - ./database:/database:ro
+      - ./backend/usuarios/tests:/app/backend/usuarios/tests:ro
 
   cursos:
     build: ./backend/cursos
@@ -64,6 +65,7 @@ services:
       - "8002:8002"
     volumes:
       - ./backend/cursos/app:/app/app
+      - ./backend/cursos/tests:/app/backend/cursos/tests:ro
 
   recomendaciones:
     build: ./backend/recomendaciones
@@ -82,6 +84,7 @@ services:
       - "8003:8003"
     volumes:
       - ./backend/recomendaciones/app:/app/app
+      - ./backend/recomendaciones/tests:/app/backend/recomendaciones/tests:ro
 
   archivos:
     build: ./backend/archivos
@@ -102,6 +105,7 @@ services:
       - "8004:8004"
     volumes:
       - ./backend/archivos/app:/app/app
+      - ./backend/archivos/tests:/app/backend/archivos/tests:ro
       - ./database/portadas:/portadas:ro
       - archivos_data:/datos/subidas
 

@@ -22,6 +22,21 @@ export async function aDataUrl(archivo: File) {
   }
 }
 
+// En modo mock no se consulta Internet; conserva la misma tarjeta con el dominio.
+ruta("GET", "/archivos/preview", ({ consulta }) => {
+  const enlace = consulta.get("url");
+  if (!enlace) return fallo(422, "Falta el enlace");
+  try {
+    const url = new URL(enlace);
+    if (url.protocol !== "http:" && url.protocol !== "https:")
+      return fallo(422, "Solo se aceptan enlaces web");
+    const sitio = url.hostname.replace(/^www\./, "");
+    return ok({ url: enlace, titulo: sitio, descripcion: null, imagen: null, sitio });
+  } catch {
+    return fallo(422, "El enlace no es válido");
+  }
+});
+
 ruta("POST", "/archivos", ({ cuerpo }) => {
   const { url } = cuerpo as { url: string | null };
   return url

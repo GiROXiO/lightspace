@@ -7,6 +7,8 @@ import { Confirmar } from "@/components/Confirmar";
 import { EditorTexto } from "@/components/EditorTexto";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VistaPreviaEnlace } from "@/components/VistaPreviaEnlace";
+import { extraerEnlace } from "@/lib/enlaces";
 import { hace } from "@/lib/fecha";
 import { urlImagen } from "@/lib/imagenes";
 import { useCambioPublicacion, useComentarios } from "@/lib/publicaciones";
@@ -29,6 +31,7 @@ function Uno({ comentario, publicacion }: PropsUno) {
   const mio = autor.id === usuario?.id;
   const puedoBorrar = mio || publicacion.autor.id === usuario?.id;
   const ruta = `/${publicacion.id}/comentarios/${comentario.id}`;
+  const enlace = extraerEnlace(comentario.contenido);
 
   return (
     <li className="flex gap-2">
@@ -68,6 +71,7 @@ function Uno({ comentario, publicacion }: PropsUno) {
             className="max-h-60 rounded-lg border"
           />
         )}
+        {enlace && <VistaPreviaEnlace url={enlace} compacta />}
         <div className="flex gap-3">
           <span className="text-xs text-muted-foreground">
             {hace(comentario.fecha)}

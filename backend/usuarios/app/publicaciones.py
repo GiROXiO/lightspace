@@ -168,7 +168,8 @@ def _editar(tx, uid: str, pid: str, cambios: dict) -> None:
   fila = tx.run(
     """
     MATCH (autor:Usuario)-[:PUBLICO]->(p:Publicacion {id: $pid})
-    RETURN autor.id AS autor_id, p.tipo AS tipo
+    RETURN autor.id AS autor_id, p.tipo AS tipo, p.enlace AS enlace,
+      size(coalesce(p.imagenes, [])) AS total_imagenes
     """,
     pid=pid,
   ).single()
@@ -186,14 +187,14 @@ def _editar(tx, uid: str, pid: str, cambios: dict) -> None:
   if "contenido" in cambios:
     cambios["contenido"] = cambios["contenido"].strip()
     if not cambios["contenido"]:
-      if tipo != "GENERAL":
-        # En el muro de un curso el texto es obligatorio
+      if tipo == "GENERAL":
+        if fila["total_imagenes"] == 0:
+          raise HTTPException(status.HTTP_400_BAD_REQUEST, "La publicación no puede quedar vacía")
+      elif tipo == "MATERIAL":
+        if not (fila["total_imagenes"] > 0 or fila["enlace"] or cambios.get("enlace")):
+          raise HTTPException(status.HTTP_400_BAD_REQUEST, "El material no puede quedar vacío")
+      else:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "El contenido de esta publicación es obligatorio")
-      imagenes = tx.run(
-        "MATCH (p:Publicacion {id: $pid}) RETURN size(coalesce(p.imagenes, [])) AS total", pid=pid
-      ).single()["total"]
-      if imagenes == 0:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "La publicación no puede quedar vacía")
 
   if cambios:
     tx.run("MATCH (p:Publicacion {id: $pid}) SET p += $cambios", pid=pid, cambios=cambios).consume()

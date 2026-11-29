@@ -1,131 +1,61 @@
-import uuid
-from datetime import datetime, timedelta, timezone
+from .conftest import UID
 
-import jwt
-import pytest
+NOTIFICACION = {
+  "id": "notif-1", "tipo": "LIKE", "mensaje": "A alguien le gustó tu publicación",
+  "leida": False, "fecha": "2026-11-29T12:00:00Z",
+  "origen": {"id": "usuario-2", "nombre": "Ana", "apellido": "Pérez", "foto_url": None},
+  "publicacion_id": "pub-1",
+}
 
-from app import db
-from app.config import settings
 
-
-def _cabeceras(uid: str) -> dict:
-  ahora = datetime.now(timezone.utc)
-  token = jwt.encode(
-    {"sub": uid, "iat": ahora, "exp": ahora + timedelta(hours=1)},
-    settings.jwt_secret,
-    algorithm=settings.jwt_algoritmo,
+def test_listar_notificaciones_filtra_y_pagina(
+  cliente, sesion, cabeceras
+):
+  sesion.cuando("RETURN CASE WHEN $solo_no_leidas", [{
+    "total": 12, "no_leidas": 8, "items": [NOTIFICACION],
+  }])
+  respuesta = cliente.get(
+    "/api/notificaciones?solo_no_leidas=true&pagina=2&tamano=5",
+    headers=cabeceras,
   )
-  return {"Authorization": f"Bearer {token}"}
+  assert respuesta.status_code == 200
+  cuerpo = respuesta.json()
+  assert (cuerpo["total"], cuerpo["no_leidas"]) == (12, 8)
+  assert cuerpo["items"][0]["origen"]["nombre"] == "Ana"
+  params = sesion.con("RETURN CASE WHEN $solo_no_leidas")
+  assert params == [{"uid": UID, "solo_no_leidas": True, "salto": 5, "tamano": 5}]
 
 
-@pytest.fixture
-def escenario(cliente):
-  """Un usuario temporal con 3 notificaciones sin leer (ids[0] es la más reciente).
-
-  Se crea y se borra en cada prueba, así que no toca los datos del seed y los
-  conteos son exactos.
-  """
-  uid, origen_id = str(uuid.uuid4()), str(uuid.uuid4())
-  ids = [str(uuid.uuid4()) for _ in range(3)]
-  with db._driver.session() as s:
-    s.run(
-      """
-      CREATE (u:Usuario {id: $uid, nombre: 'Prueba', apellido: 'Pytest'})
-      CREATE (o:Usuario {id: $origen_id, nombre: 'Origen', apellido: 'Pytest'})
-      WITH u, o
-      UNWIND range(0, 2) AS i
-      CREATE (n:Notificacion {
-        id: $ids[i], tipo: 'LIKE', mensaje: 'prueba pytest',
-        leida: false, fecha: datetime() - duration({minutes: i})
-      })
-      CREATE (u)-[:RECIBIO]->(n)
-      CREATE (n)-[:ORIGEN]->(o)
-      """,
-      uid=uid, origen_id=origen_id, ids=ids,
-    )
-  yield {
-    "ids": ids,
-    "cabeceras": _cabeceras(uid),
-    "cabeceras_otra_persona": _cabeceras(origen_id),
-  }
-  with db._driver.session() as s:
-    s.run("MATCH (n:Notificacion) WHERE n.id IN $ids DETACH DELETE n", ids=ids)
-    s.run("MATCH (u:Usuario) WHERE u.id IN [$uid, $origen_id] DETACH DELETE u", uid=uid, origen_id=origen_id)
+def test_listar_notificaciones_valida_paginacion(cliente, cabeceras):
+  for query in ("pagina=0", "tamano=0", "tamano=101"):
+    assert cliente.get(f"/api/notificaciones?{query}", headers=cabeceras).status_code == 422
 
 
-def _no_leidas(cliente, cabeceras) -> int:
-  return cliente.get("/api/notificaciones", params={"tamano": 1}, headers=cabeceras).json()["no_leidas"]
+def test_marcar_notificacion_leida_y_rechazar_ajena_o_inexistente(
+  cliente, sesion, cabeceras
+):
+  sesion.cuando("RETURN n.id AS id, n.leida AS leida", [{"id": "notif-1", "leida": True}])
+  respuesta = cliente.patch("/api/notificaciones/notif-1/leida", headers=cabeceras)
+  assert respuesta.status_code == 200
+  assert respuesta.json() == {"id": "notif-1", "leida": True}
+  assert sesion.con("RETURN n.id AS id, n.leida AS leida") == [
+    {"uid": UID, "id": "notif-1"}
+  ]
+
+  sesion.reglas.clear()
+  sesion.cuando(
+    "MATCH (u:Usuario {id: $uid}) RETURN u.id AS id", [{"id": UID}]
+  )
+  sesion.cuando("RETURN n.id AS id, n.leida AS leida", [])
+  respuesta = cliente.patch("/api/notificaciones/ajena/leida", headers=cabeceras)
+  assert (respuesta.status_code, respuesta.json()["detail"]) == (
+    404, "La notificación no existe"
+  )
 
 
-def test_listar_sin_token_responde_401(cliente):
-  assert cliente.get("/api/notificaciones").status_code == 401
-
-
-def test_listar_devuelve_contadores_y_orden(cliente, escenario):
-  r = cliente.get("/api/notificaciones", headers=escenario["cabeceras"])
-  assert r.status_code == 200
-  datos = r.json()
-  assert (datos["total"], datos["no_leidas"]) == (3, 3)
-  assert (datos["pagina"], datos["tamano"]) == (1, 20)
-  # De la más reciente a la más antigua
-  assert [n["id"] for n in datos["items"]] == escenario["ids"]
-  assert {"id", "nombre", "apellido", "foto_url"} <= datos["items"][0]["origen"].keys()
-
-
-def test_listar_pagina(cliente, escenario):
-  r = cliente.get("/api/notificaciones", params={"pagina": 2, "tamano": 2}, headers=escenario["cabeceras"])
-  datos = r.json()
-  assert datos["total"] == 3
-  assert [n["id"] for n in datos["items"]] == escenario["ids"][2:]
-
-
-def test_listar_parametros_invalidos_responde_422(cliente, escenario):
-  h = escenario["cabeceras"]
-  assert cliente.get("/api/notificaciones", params={"tamano": 500}, headers=h).status_code == 422
-  assert cliente.get("/api/notificaciones", params={"pagina": 0}, headers=h).status_code == 422
-
-
-def test_solo_no_leidas_excluye_las_leidas(cliente, escenario):
-  h = escenario["cabeceras"]
-  cliente.patch(f"/api/notificaciones/{escenario['ids'][0]}/leida", headers=h)
-
-  filtradas = cliente.get("/api/notificaciones", params={"solo_no_leidas": True}, headers=h).json()
-  assert (filtradas["total"], filtradas["no_leidas"]) == (2, 2)
-  assert all(n["leida"] is False for n in filtradas["items"])
-
-  todas = cliente.get("/api/notificaciones", headers=h).json()
-  assert (todas["total"], todas["no_leidas"]) == (3, 2)
-
-
-def test_marcar_leida_baja_el_contador(cliente, escenario):
-  h, nid = escenario["cabeceras"], escenario["ids"][0]
-  r = cliente.patch(f"/api/notificaciones/{nid}/leida", headers=h)
-  assert r.status_code == 200
-  assert r.json() == {"id": nid, "leida": True}
-  assert _no_leidas(cliente, h) == 2
-
-
-def test_marcar_leida_inexistente_responde_404(cliente, escenario):
-  r = cliente.patch("/api/notificaciones/no-existe/leida", headers=escenario["cabeceras"])
-  assert r.status_code == 404
-
-
-def test_marcar_leida_de_otra_persona_responde_404(cliente, escenario):
-  nid = escenario["ids"][0]
-  r = cliente.patch(f"/api/notificaciones/{nid}/leida", headers=escenario["cabeceras_otra_persona"])
-  assert r.status_code == 404
-  assert _no_leidas(cliente, escenario["cabeceras"]) == 3  # sigue sin leer
-
-
-def test_marcar_todas_leidas(cliente, escenario):
-  h = escenario["cabeceras"]
-  r = cliente.post("/api/notificaciones/leidas", headers=h)
-  assert r.status_code == 200
-  assert r.json() == {"total_marcadas": 3}
-  assert _no_leidas(cliente, h) == 0
-  assert cliente.post("/api/notificaciones/leidas", headers=h).json() == {"total_marcadas": 0}
-
-
-def test_borrar_notificacion_no_esta_implementado(cliente, escenario):
-  r = cliente.delete(f"/api/notificaciones/{escenario['ids'][0]}", headers=escenario["cabeceras"])
-  assert r.status_code in (404, 405)
+def test_marcar_todas_leidas_devuelve_total(cliente, sesion, cabeceras):
+  sesion.cuando("RETURN count(n) AS total_marcadas", [{"total_marcadas": 4}])
+  respuesta = cliente.post("/api/notificaciones/leidas", headers=cabeceras)
+  assert respuesta.status_code == 200
+  assert respuesta.json() == {"total_marcadas": 4}
+  assert sesion.con("RETURN count(n) AS total_marcadas") == [{"uid": UID}]

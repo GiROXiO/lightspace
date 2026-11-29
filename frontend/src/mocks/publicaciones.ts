@@ -174,9 +174,11 @@ ruta("PATCH", "/publicaciones/:id", ({ partes, cuerpo, usuarioId }) => {
   if (!p) return noExiste();
   if (p.autor !== usuarioId) return fallo(403, "No eres el autor");
   const { contenido } = cuerpo as { contenido: string };
-  if (!contenido && p.imagenes.length === 0)
+  const materialConAdjunto =
+    p.tipo === "MATERIAL" && Boolean(p.enlace || p.imagenes.length > 0);
+  if (!contenido.trim() && p.imagenes.length === 0 && !materialConAdjunto)
     return fallo(400, "La publicación no puede quedar vacía");
-  p.contenido = contenido;
+  p.contenido = contenido.trim();
   guardar();
   return ok(aPublicacion(p, usuarioId));
 });

@@ -84,8 +84,15 @@ ruta("POST", "/cursos/:id/publicaciones", ({ partes, cuerpo, usuarioId }) => {
     inscrito(yo, partes.id) || (d.tipo === "PREGUNTA" && sigue(yo, partes.id));
   if (!puede) return fallo(403, "No tienes permiso para publicar eso aquí");
   const grupo = d.tipo === "BUSCA_GRUPO";
-  if (!d.contenido || (d.tipo === "MATERIAL" && !d.enlace))
+  const contenido = d.contenido.trim();
+  const imagenes = d.imagenes ?? [];
+  if (
+    (d.tipo === "MATERIAL" && !contenido && !d.enlace && imagenes.length === 0) ||
+    (d.tipo !== "MATERIAL" && !contenido)
+  )
     return fallo(422, "Faltan datos");
+  if (d.enlace && !/^https?:\/\//i.test(d.enlace))
+    return fallo(422, "El enlace debe ser una dirección http o https");
   if (grupo && (!d.actividad || !d.cupos)) return fallo(422, "Faltan datos");
   refCurso(partes.id);
 
@@ -94,8 +101,8 @@ ruta("POST", "/cursos/:id/publicaciones", ({ partes, cuerpo, usuarioId }) => {
     autor: yo,
     curso_id: partes.id,
     tipo: d.tipo,
-    contenido: d.contenido,
-    imagenes: d.imagenes,
+    contenido,
+    imagenes,
     enlace: d.enlace,
     actividad: d.actividad ?? undefined,
     cupos: d.cupos ?? undefined,

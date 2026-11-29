@@ -13,6 +13,8 @@ import { useCambioPublicacion } from "@/lib/publicaciones";
 import { useSesion } from "@/sesion/contexto";
 import type { Publicacion } from "@/types/api";
 import { Grupo } from "@/components/Grupo";
+import { VistaPreviaEnlace } from "@/components/VistaPreviaEnlace";
+import { extraerEnlace } from "@/lib/enlaces";
 
 interface Props {
   publicacion: Publicacion;
@@ -37,6 +39,10 @@ export function TarjetaPublicacion(props: Props) {
   const [abiertos, setAbiertos] = useState(props.conComentarios ?? false);
   const mia = autor.id === usuario?.id;
   const ruta = `/${publicacion.id}`;
+  const enlaceEnContenido = extraerEnlace(publicacion.contenido);
+  const enlacePreview =
+    (publicacion.enlace && extraerEnlace(publicacion.enlace)) ||
+    enlaceEnContenido;
 
   return (
     <article>
@@ -110,8 +116,10 @@ export function TarjetaPublicacion(props: Props) {
               inicial={publicacion.contenido}
               maximo={2000}
               puedeQuedarVacio={
-                publicacion.tipo === "GENERAL" &&
-                publicacion.imagenes.length > 0
+                (publicacion.tipo === "GENERAL" &&
+                  publicacion.imagenes.length > 0) ||
+                (publicacion.tipo === "MATERIAL" &&
+                  (publicacion.imagenes.length > 0 || Boolean(publicacion.enlace)))
               }
               guardando={cambio.isPending}
               cancelar={() => setEditando(false)}
@@ -124,7 +132,7 @@ export function TarjetaPublicacion(props: Props) {
             />
           </CardContent>
         ) : (
-          publicacion.contenido && (
+          publicacion.contenido && enlaceEnContenido !== publicacion.contenido.trim() && (
             <CardContent>
               <p className="text-sm break-words whitespace-pre-line">
                 {publicacion.contenido}
@@ -135,17 +143,9 @@ export function TarjetaPublicacion(props: Props) {
 
         <Carrusel imagenes={publicacion.imagenes} />
 
-        {/* Solo enlaces web: el texto lo escribe otra persona */}
-        {publicacion.enlace && /^https?:\/\//i.test(publicacion.enlace) && (
+        {enlacePreview && (
           <CardContent>
-            <a
-              href={publicacion.enlace}
-              target="_blank"
-              rel="noreferrer"
-              className="text-sm font-semibold break-all text-primary hover:underline"
-            >
-              {publicacion.enlace}
-            </a>
+            <VistaPreviaEnlace url={enlacePreview} />
           </CardContent>
         )}
 
