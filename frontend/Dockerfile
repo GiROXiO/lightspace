@@ -9,7 +9,7 @@ RUN npm ci
 COPY . .
 
 # Vite fija estos valores al compilar: si cambian, hay que reconstruir la imagen
-ARG VITE_USAR_MOCKS=true
+ARG VITE_USAR_MOCKS=false
 ARG VITE_API_URL=http://localhost:8000/api
 ENV VITE_USAR_MOCKS=$VITE_USAR_MOCKS \
     VITE_API_URL=$VITE_API_URL

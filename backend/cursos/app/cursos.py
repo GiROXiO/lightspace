@@ -1,4 +1,6 @@
 import re
+import unicodedata
+
 import uuid
 from datetime import date, datetime
 from typing import Annotated, Generic, Literal, TypeVar
@@ -195,22 +197,27 @@ def _grupo_existe(session: Session, publicacion_id: str) -> bool:
 def _exigir_grupo(session: Session, publicacion_id: str) -> None:
   if not _grupo_existe(session, publicacion_id):
     raise no_existe("El grupo no existe")
+  
+
+def _sin_tildes(texto: str) -> str:
+  """'Andrés' -> 'Andres'. El índice ignora tildes, pero no las de los prefijos (palabra*)."""
+  return "".join(c for c in unicodedata.normalize("NFD", texto) if not unicodedata.combining(c))
 
 
 def _consulta_lucene(texto: str | None) -> str | None:
   if not texto:
     return None
   # Quita operadores y puntuación de Lucene antes de formar prefijos por palabra.
-  palabras = re.findall(r"[^\W_]+", texto, flags=re.UNICODE)
+  palabras = re.findall(r"[^\W_]+", _sin_tildes(texto).lower())
   if not palabras:
     return None
-  return " ".join(f"{palabra}*" for palabra in palabras)
+  return " AND ".join(f"{palabra}*" for palabra in palabras)
 
 
 def _inicio_consulta(consulta: str | None) -> str:
   if consulta:
     return """
-      CALL db.index.fulltext.queryNodes("curso_busqueda", $consulta) YIELD node AS c
+      CALL db.index.fulltext.queryNodes("curso_texto", $consulta) YIELD node AS c
       WITH DISTINCT c
     """
   return "MATCH (c:Curso)"

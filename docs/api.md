@@ -1,4 +1,4 @@
-# Contrato de la API (fase 1)
+# Contrato de la API
 
 Documento vivo. Responsable: Jeronimo Castro. Cualquier cambio a una ruta, entrada o respuesta se avisa al grupo y se actualiza aquí **antes** de implementarlo.
 
@@ -6,7 +6,7 @@ Alcance: la **fase 1** (registro, login, perfil, lista de cursos y seguir o deja
 
 ## Arquitectura de servicios
 
-> **Por confirmar:** puertos, reparto de rutas y la tecnología del gateway. Se ajustan al implementar el compose.
+> **Por confirmar:** > Puertos y rutas como quedaron en `docker-compose.yml`. El gateway está hecho con FastAPI y `httpx`.
 
 El backend se divide en servicios independientes (cada uno con su carpeta, su `Dockerfile` y sus dependencias) que comparten una sola base Neo4j. Todos van detrás de un **gateway**, que es el único punto de entrada: el frontend y Swagger solo conocen `http://localhost:8000/api`.
 
@@ -432,7 +432,7 @@ Parámetros de consulta (todos opcionales):
 
 | Parámetro  | Tipo   | Efecto                                                              |
 | ---------- | ------ | ------------------------------------------------------------------- |
-| `q`        | texto  | Búsqueda por nombre o código (índice de texto `curso_busqueda`)     |
+| `q`        | texto  | Búsqueda por nombre o código (índice de texto `curso_texto`)        |
 | `programa` | texto  | `codigo` del programa; solo cursos con `DE_PROGRAMA` a ese programa |
 | `materia`  | texto  | Prefijo exacto (`IST`, `MAT`...)                                    |
 | `semestre` | entero | `semestre_sugerido` igual a ese valor                               |
@@ -499,13 +499,13 @@ RETURN c{.id, .codigo, .materia, .numero, .nombre, .creditos, .nivel, .semestre_
 Con `q`, se parte del índice de texto y se aplican los mismos filtros:
 
 ```cypher
-CALL db.index.fulltext.queryNodes("curso_busqueda", $consulta) YIELD node AS c
+CALL db.index.fulltext.queryNodes("curso_texto", $consulta) YIELD node AS c
 WHERE ...mismos filtros...
 ```
 
 Para armar `$consulta`: quitar los caracteres especiales de Lucene (`+ - && || ! ( ) { } [ ] ^ " ~ * ? : \ /`), partir por espacios y unir cada palabra con `*` al final (`"bases dat"` pasa a `"bases* dat*"`). Si queda vacía, tratar como si no hubiera `q`.
 
-> **Limitación conocida:** el índice distingue tildes (`calculo` no encuentra `Cálculo`). Si molesta, se cambia el analizador del índice a `standard-folding` en `database/schema.cypher`.
+> **Limitación conocida:** > La búsqueda ignora tildes y mayúsculas, y exige todas las palabras: el índice usa el analizador `standard-folding` y el backend quita las tildes y une los prefijos con `AND`.
 
 ### `GET /api/cursos/{id}`
 
@@ -663,7 +663,7 @@ Lista paginada de `Publicacion` de tipo `GENERAL`, de la más reciente a la más
 
 ### `GET /api/busqueda/usuarios?q=`
 
-Lista paginada de `UsuarioResumen`, cada uno con `relacion_conexion`. Usa el índice `usuario_busqueda` y no incluye al usuario autenticado. `q` es obligatorio (mínimo 2 caracteres).
+Lista paginada de `UsuarioResumen`, cada uno con `relacion_conexion`. Usa el índice `usuario_texto` y no incluye al usuario autenticado. `q` es obligatorio (mínimo 2 caracteres).
 
 ---
 
@@ -703,7 +703,7 @@ Casos que el contrato no cubría y cómo los resuelve `backend/usuarios/`. No ca
 - **Fechas:** se responden en UTC con `Z` (`2026-11-20T15:00:00Z`), como en las convenciones.
 - **`PATCH /api/usuarios/me`:** solo `foto_url` admite `null` (quita la foto). `null` en `nombre`, `apellido`, `bio`, `semestre` o `intereses` responde `422`. Los intereses repetidos se ignoran.
 - **`GET /api/usuarios/{id}/publicaciones`:** `404` "El usuario no existe" si la persona no existe.
-- **`GET /api/busqueda/usuarios`:** el texto se parte en palabras y cada una es un prefijo, todas obligatorias (`ana per` busca `ana*` y `per*`). Si `q` solo trae símbolos responde la página vacía. El índice distingue tildes: `perez` no encuentra `Pérez`.
+- **`GET /api/busqueda/usuarios`:** el texto se parte en palabras y cada una es un prefijo, todas obligatorias (`ana per` busca `ana*` y `per*`). Si `q` solo trae símbolos responde la página vacía. Ignora las tildes: `perez` encuentra `Pérez`.
 - **`GET /api/conexiones`:** `desde` es la fecha en que se envió la solicitud (aceptar solo cambia `estado`). Las solicitudes se ordenan de la más reciente a la más antigua.
 - **`PATCH /api/publicaciones/{id}`:** responde `200` con la `Publicacion` actualizada. `contenido`, `enlace` y `actividad` no admiten `null` (`422`); borrar el texto es `"contenido": ""`. `enlace` solo se edita en `MATERIAL` y `actividad` solo en `BUSCA_GRUPO` (`400` en otro tipo). `enlace` acepta solo `http` o `https`. En `MATERIAL`, el texto puede quedar vacío si la publicación conserva una imagen o un enlace. En `PREGUNTA` y `BUSCA_GRUPO`, el texto sigue siendo obligatorio.
 - **`PATCH .../comentarios/{cid}`:** responde `200` con el `Comentario` actualizado. `404` "El comentario no existe" si el comentario no es de esa publicación.
@@ -740,11 +740,11 @@ Lista (sin paginar) de los cursos en los que estoy matriculado en el periodo vig
 }
 ```
 
-| Tipo          | Quién puede publicar   | Requisitos                                                               |
-| ------------- | ---------------------- | ------------------------------------------------------------------------ |
-| `MATERIAL`    | Inscritos              | Al menos uno: texto, imagen o `enlace` (URL http/https)                 |
-| `PREGUNTA`    | Inscritos y seguidores | `contenido`                                                              |
-| `BUSCA_GRUPO` | Inscritos              | `contenido`, `actividad`, `cupos` (1 a 10)                              |
+| Tipo          | Quién puede publicar   | Requisitos                                              |
+| ------------- | ---------------------- | ------------------------------------------------------- |
+| `MATERIAL`    | Inscritos              | Al menos uno: texto, imagen o `enlace` (URL http/https) |
+| `PREGUNTA`    | Inscritos y seguidores | `contenido`                                             |
+| `BUSCA_GRUPO` | Inscritos              | `contenido`, `actividad`, `cupos` (1 a 10)              |
 
 En un `MATERIAL`, `enlace` es opcional. Se puede compartir solo una imagen o pegar un enlace como texto en `contenido`.
 
@@ -850,12 +850,12 @@ Las imágenes se suben **primero** al servicio de archivos; este devuelve una di
 
 `backend/archivos/`, puerto 8004, a cargo de Castro. El gateway le reenvía `/api/archivos` y `/api/health` también lo consulta (aparece como `"archivos"` en `servicios`).
 
-| Ruta                                  | Sesión | Qué hace             |
-| ------------------------------------- | ------ | -------------------- |
-| `POST /api/archivos`                  | Sí     | Sube una imagen      |
+| Ruta                                  | Sesión | Qué hace                          |
+| ------------------------------------- | ------ | --------------------------------- |
+| `POST /api/archivos`                  | Sí     | Sube una imagen                   |
 | `GET /api/archivos/preview?url=...`   | Sí     | Lee metadatos de un enlace social |
-| `GET /api/archivos/{nombre}`          | No     | Devuelve una imagen  |
-| `GET /api/archivos/portadas/{nombre}` | No     | Devuelve una portada |
+| `GET /api/archivos/{nombre}`          | No     | Devuelve una imagen               |
+| `GET /api/archivos/portadas/{nombre}` | No     | Devuelve una portada              |
 
 `GET /api/archivos/preview` usa las etiquetas Open Graph (con fallback a Twitter Cards y `<title>`; para YouTube también consulta oEmbed cuando falta el título o la miniatura) y devuelve `url`, `titulo`, `descripcion`, `imagen` y `sitio`. Solo admite páginas públicas de YouTube, Vimeo, TikTok, X/Twitter, Instagram/Threads, Facebook, LinkedIn, Reddit, Spotify, SoundCloud, Discord, Twitch, Telegram y Pinterest. La respuesta se cachea en memoria durante una hora; si el proveedor bloquea el acceso o no publica metadatos, la interfaz conserva el enlace normal. Se limita el tamaño de HTML, el tiempo de espera y las redirecciones, y se rechazan destinos que resuelven a direcciones privadas.
 

@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 from fastapi import APIRouter, Depends, Query
 from neo4j import Session
@@ -16,10 +17,15 @@ _ESPECIALES = re.compile(r'[+\-&|!(){}\[\]^"~*?:\\/]')
 class ResultadoBusqueda(UsuarioResumen):
   relacion_conexion: str
 
+def _sin_tildes(texto: str) -> str:
+  """'Andrés' -> 'Andres'. El índice ignora tildes, pero no las de los prefijos (palabra*)."""
+  return "".join(c for c in unicodedata.normalize("NFD", texto) if not unicodedata.combining(c))
+
+
 
 def armar_consulta(q: str) -> str:
   """'ana per' -> 'ana* AND per*'. Vacío si no queda ninguna palabra."""
-  palabras = _ESPECIALES.sub(" ", q).lower().split()
+  palabras = _ESPECIALES.sub(" ", _sin_tildes(q)).lower().split()
   return " AND ".join(f"{palabra}*" for palabra in palabras)
 
 
@@ -36,7 +42,7 @@ def buscar_usuarios(
 
   total = session.run(
     """
-    CALL db.index.fulltext.queryNodes("usuario_busqueda", $consulta) YIELD node AS u
+    CALL db.index.fulltext.queryNodes("usuario_texto", $consulta) YIELD node AS u
     WHERE u.id <> $uid
     RETURN count(u) AS total
     """,
@@ -46,7 +52,7 @@ def buscar_usuarios(
   filas = session.run(
     f"""
     MATCH (yo:Usuario {{id: $uid}})
-    CALL db.index.fulltext.queryNodes("usuario_busqueda", $consulta) YIELD node AS u, score
+    CALL db.index.fulltext.queryNodes("usuario_texto", $consulta) YIELD node AS u, score
     WHERE u <> yo
     WITH yo, u, score
     ORDER BY score DESC, u.apellido, u.nombre, u.id

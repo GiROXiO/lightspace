@@ -9,8 +9,12 @@ CREATE CONSTRAINT usuario_codigo IF NOT EXISTS
 	FOR (u:Usuario) REQUIRE u.codigo IS UNIQUE;
 
 // Busquedas por texto
-CREATE FULLTEXT INDEX usuario_busqueda IF NOT EXISTS
-	FOR (u:Usuario) ON EACH [u.nombre, u.apellido];
+
+// standard-folding ignora las tildes. El DROP quita el índice anterior, que no las ignoraba
+DROP INDEX usuario_busqueda IF EXISTS;
+CREATE FULLTEXT INDEX usuario_texto IF NOT EXISTS
+	FOR (u:Usuario) ON EACH [u.nombre, u.apellido]
+	OPTIONS {indexConfig: {`fulltext.analyzer`: 'standard-folding'}};
 
 
 
@@ -46,8 +50,11 @@ CREATE INDEX curso_departamento IF NOT EXISTS
 
 
 // Busquedas por texto
-CREATE FULLTEXT INDEX curso_busqueda IF NOT EXISTS
-  FOR (c:Curso) ON EACH [c.nombre, c.codigo];
+
+DROP INDEX curso_busqueda IF EXISTS;
+CREATE FULLTEXT INDEX curso_texto IF NOT EXISTS
+  FOR (c:Curso) ON EACH [c.nombre, c.codigo]
+  OPTIONS {indexConfig: {`fulltext.analyzer`: 'standard-folding'}};
 
 
 

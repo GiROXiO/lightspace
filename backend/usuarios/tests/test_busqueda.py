@@ -13,7 +13,7 @@ FILA = {
 
 def test_armar_consulta():
   assert armar_consulta("Ana") == "ana*"
-  assert armar_consulta("Ana  Pérez") == "ana* AND pérez*"
+  assert armar_consulta("Ana  Pérez") == "ana* AND perez*"
   assert armar_consulta('a+b "c" (d)') == "a* AND b* AND c* AND d*"  # sin caracteres de Lucene
   assert armar_consulta("++") == ""
 
