@@ -31,13 +31,13 @@ Red social universitaria para conectar con otras personas, seguir e inscribirse 
 
 ## Requisitos mínimos del proyecto
 
-| Requisito                            | Cómo se cumple                                                                       | Estado                                    |
-| ------------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------- |
-| Docker                               | Docker Compose con Neo4j, los cuatro servicios, el gateway y el frontend             | Cumple                                    |
-| API                                  | FastAPI con prefijo `/api`, Swagger por servicio y contrato en `docs/api.md`         | Contrato completo; faltan endpoints       |
-| Microservicios                       | Usuarios, cursos, recomendaciones y notificaciones, y archivos, detrás de un gateway | Cumple (la base; falta la lógica de tres) |
-| Procedimientos, funciones y triggers | APOC en Neo4j: 4 procedimientos, 2 funciones y 6 triggers (ver `database/logica/`)   | Cumple                                    |
-| Vistas                               | 5 procedimientos de solo lectura con consulta fija (ver `docs/modelo-grafo.md`)      | Cumple                                    |
+| Requisito                            | Cómo se cumple                                                                       | Estado |
+| ------------------------------------ | ------------------------------------------------------------------------------------ | ------ |
+| Docker                               | Docker Compose con Neo4j, los cuatro servicios, el gateway y el frontend             | Cumple |
+| API                                  | FastAPI con prefijo `/api`, Swagger por servicio y contrato en `docs/api.md`         | Cumple |
+| Microservicios                       | Usuarios, cursos, recomendaciones y notificaciones, y archivos, detrás de un gateway | Cumple |
+| Procedimientos, funciones y triggers | APOC en Neo4j: 4 procedimientos, 2 funciones y 6 triggers (ver `database/logica/`)   | Cumple |
+| Vistas                               | 5 procedimientos de solo lectura con consulta fija (ver `docs/modelo-grafo.md`)      | Cumple |
 
 ## Requisitos
 
@@ -95,11 +95,11 @@ Cada servicio vive en su propia carpeta, con su `Dockerfile`, sus dependencias y
 
    Abre el `.env` y completa:
 
-   | Variable          | Qué poner                                                                     |
-   | ----------------- | ----------------------------------------------------------------------------- |
-   | `NEO4J_PASSWORD`  | La contraseña que quieras para tu Neo4j local (mínimo 8 caracteres)           |
-   | `JWT_SECRET`      | Un texto aleatorio de 32 caracteres o más. Genéralo con el comando de abajo   |
-   | `VITE_USAR_MOCKS` | `true` para ver el frontend con datos simulados; `false` para usar el backend |
+   | Variable          | Qué poner                                                                   |
+   | ----------------- | --------------------------------------------------------------------------- |
+   | `NEO4J_PASSWORD`  | La contraseña que quieras para tu Neo4j local (mínimo 8 caracteres)         |
+   | `JWT_SECRET`      | Un texto aleatorio de 32 caracteres o más. Genéralo con el comando de abajo |
+   | `VITE_USAR_MOCKS` | `false` (por defecto) usa el backend; `true` muestra datos simulados        |
 
    ```bash
    python -c "import secrets; print(secrets.token_urlsafe(48))"
@@ -165,9 +165,9 @@ Añade `VITE_USAR_MOCKS` a tu `.env`. Si el seed cambió, vuelve a cargar los da
 
 ### Datos simulados o backend real
 
-Con `VITE_USAR_MOCKS=true` el frontend no llama a la API: los datos viven en el navegador y sirven para ver y probar las pantallas. Solo funcionan las cuentas `demo.sistemas` y `demo.industrial` y las que registres ahí. Para volver al estado inicial, ejecuta `localStorage.clear()` en la consola del navegador.
+Por defecto (`VITE_USAR_MOCKS=false`) el frontend usa el backend real. Con `VITE_USAR_MOCKS=true` el frontend no llama a la API: los datos viven en el navegador y sirven para ver y probar las pantallas. Solo funcionan las cuentas `demo.sistemas` y `demo.industrial` y las que registres ahí. Para volver al estado inicial, ejecuta `localStorage.clear()` en la consola del navegador.
 
-Para usar el backend real, pon `VITE_USAR_MOCKS=false` en el `.env` y reconstruye:
+Después de cambiar el valor en el .env, reconstruye:
 
 ```bash
 docker compose up -d --build frontend
@@ -347,6 +347,8 @@ Cada integrante trabaja a su ritmo, pero debe llegar a cada corte con lo suyo te
 | 4       | Lunes 30 de noviembre    | Versión candidata                                                                                 |
 | Entrega | Miércoles 2 de diciembre | Entrega final                                                                                     |
 
+Los endpoints están implementados y el frontend funciona contra el backend real. Falta el informe y la sustentación.
+
 Implementación de endpoints de usuarios, cursos, recomendaciones y notificaciones ya está en el backend. Para la versión candidata falta levantar la integración real con `VITE_USAR_MOCKS=false`, validar los flujos contra Neo4j y completar las pruebas y el informe.
 
 ## Comandos útiles
@@ -376,7 +378,7 @@ Implementación de endpoints de usuarios, cursos, recomendaciones y notificacion
 | Un servicio no arranca con un error de validación                  | Falta `NEO4J_PASSWORD` (mínimo 8 caracteres) o `JWT_SECRET` (mínimo 32) en el `.env` (paso 2 de "Cómo ejecutar")       |
 | `/api/health` responde `503`                                       | Un servicio está caído o arrancando; el mensaje dice cuál. Mira `docker compose ps` y `docker compose logs <servicio>` |
 | Una ruta responde `404` con "La ruta no existe"                    | El prefijo no está registrado en `RUTAS` de `backend/gateway/app/main.py`, o la ruta está mal escrita                  |
-| El inicio de sesión dice "Not Found"                               | `VITE_USAR_MOCKS=false` y ese endpoint todavía no está implementado                                                    |
+| El inicio de sesión dice "Not Found"                               | Ese servicio no tiene la ruta o la imagen está desactualizada: `docker compose up -d --build`                          |
 | Cambié el `.env` o el frontend y no se ve                          | Reconstruye: `docker compose up -d --build frontend`                                                                   |
 | Los datos simulados quedaron raros                                 | Ejecuta `localStorage.clear()` en la consola del navegador y recarga                                                   |
 | Las portadas no aparecen                                           | El backend está apagado o faltan en `database/portadas/` (ver "Imágenes")                                              |
@@ -412,6 +414,7 @@ Implementación de endpoints de usuarios, cursos, recomendaciones y notificacion
 - [x] Implementación de endpoints de usuarios
 - [x] Implementación de endpoints de cursos
 - [x] Implementación de endpoints de recomendaciones y notificaciones
-- [ ] Frontend conectado al backend real
-- [ ] Flujos de backend validados con Swagger y Neo4j
-- [ ] Pruebas automatizadas e informe
+- [x] Frontend conectado al backend real
+- [x] Flujos del backend validados contra Neo4j
+- [x] Pruebas automatizadas del backend
+- [ ] Informe y sustentación
