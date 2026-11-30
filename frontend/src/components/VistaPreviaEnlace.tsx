@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { VistaPreviaEnlace as DatosVistaPrevia } from "@/types/api";
+import { tieneVistaPrevia } from "@/lib/enlaces";
 
 interface Props {
   url: string;
@@ -26,6 +27,8 @@ export function VistaPreviaEnlace({ url, compacta = false }: Props) {
     staleTime: 60 * 60 * 1000,
     gcTime: 4 * 60 * 60 * 1000,
     retry: false,
+    // Para los demás sitios no se pregunta: la tarjeta muestra la dirección
+    enabled: tieneVistaPrevia(url),
   });
   const datos = consulta.data;
 
@@ -41,7 +44,11 @@ export function VistaPreviaEnlace({ url, compacta = false }: Props) {
       {datos?.imagen && (
         <img
           src={datos.imagen}
-          alt={datos.titulo ? `Vista previa: ${datos.titulo}` : "Vista previa del enlace"}
+          alt={
+            datos.titulo
+              ? `Vista previa: ${datos.titulo}`
+              : "Vista previa del enlace"
+          }
           loading="lazy"
           referrerPolicy="no-referrer"
           className={`w-full bg-muted object-cover ${compacta ? "max-h-40" : "max-h-72"}`}
@@ -52,8 +59,8 @@ export function VistaPreviaEnlace({ url, compacta = false }: Props) {
           <span className="truncate">{datos?.sitio ?? dominio(url)}</span>
           <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
         </p>
-        <p className="line-clamp-2 text-sm font-semibold group-hover:underline">
-          {datos?.titulo ?? dominio(url)}
+        <p className="line-clamp-2 text-sm font-semibold break-all group-hover:underline">
+          {datos?.titulo ?? url}
         </p>
         {datos?.descripcion && !compacta && (
           <p className="line-clamp-3 text-sm text-muted-foreground">
