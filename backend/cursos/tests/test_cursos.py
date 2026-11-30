@@ -80,8 +80,8 @@ def test_catalogo_filtra_y_pagina(cliente, sesion, cabeceras):
   cuerpo = respuesta.json()
   assert (cuerpo["total"], cuerpo["pagina"], cuerpo["tamano"]) == (21, 2, 10)
   assert cuerpo["items"][0]["relacion"] == "INSCRITO"
-  params = sesion.con('queryNodes("curso_busqueda"')[-1]
-  assert params["consulta"] == "Algoritmos* OR*"
+  params = sesion.con('queryNodes("curso_texto"')[-1]
+  assert params["consulta"] == "algoritmos* AND OR*"
   assert params["salto"] == 10 and params["tamano"] == 10
 
 
