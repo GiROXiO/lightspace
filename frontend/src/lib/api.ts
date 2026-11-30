@@ -1,7 +1,7 @@
 // Único punto de contacto con el backend. Las pantallas no saben si los datos son simulados o reales.
 
 const URL_API = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api";
-export const USAR_MOCKS = import.meta.env.VITE_USAR_MOCKS !== "false";
+export const USAR_MOCKS = import.meta.env.VITE_USAR_MOCKS === "true";
 
 const CLAVE_TOKEN = "lightspace.token";
 
