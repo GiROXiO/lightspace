@@ -151,6 +151,13 @@ def pausar_triggers(driver: Driver, pausar: bool) -> None:
         for nombre in nombres:
             session.run(f"CALL apoc.trigger.{accion}('neo4j', $nombre)", nombre=nombre).consume()
     time.sleep(2)  # APOC tarda un momento en aplicar el cambio
+    
+def cargar(session: Session, ds: dict[str, list[dict]]) -> None:
+    for clave, consulta in CARGAS:
+        filas = ds[clave]
+        for i in range(0, len(filas), TAMANO_LOTE):
+            session.run(consulta, rows=filas[i:i + TAMANO_LOTE]).consume()
+        print(f"  {clave:<26}{len(filas):>6}", flush=True)
 
 
 def estadisticas(session: Session) -> tuple[dict[str, int], dict[str, int]]:
