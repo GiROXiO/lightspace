@@ -349,8 +349,6 @@ Cada integrante trabaja a su ritmo, pero debe llegar a cada corte con lo suyo te
 
 Los endpoints están implementados y el frontend funciona contra el backend real. Falta el informe y la sustentación.
 
-Implementación de endpoints de usuarios, cursos, recomendaciones y notificaciones ya está en el backend. Para la versión candidata falta levantar la integración real con `VITE_USAR_MOCKS=false`, validar los flujos contra Neo4j y completar las pruebas y el informe.
-
 ## Comandos útiles
 
 | Comando                                                                               | Qué hace                                                                                                |
