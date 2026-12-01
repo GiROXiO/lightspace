@@ -4,6 +4,7 @@ import time
 from neo4j import Driver, Session
 
 TAMANO_LOTE = 500
+TOTAL_TRIGGERS = 6  # los de database/logica/triggers.cypher
 
 # Cada entrada: (clave del dataset, consulta Cypher). `$rows` es el lote.
 # El orden importa: primero los nodos, luego las relaciones que los usan.
@@ -139,19 +140,17 @@ def pausar_triggers(driver: Driver, pausar: bool) -> None:
     """El seed trae sus propias notificaciones: con los triggers activos saldrían dobles."""
     accion = "stop" if pausar else "start"
     with driver.session(database="system") as session:
-        nombres = [r["name"] for r in session.run("CALL apoc.trigger.show('neo4j')")]
+        # El servicio de usuarios los instala al arrancar: si aún no terminó, se espera
+        for _ in range(30):
+            nombres = [r["name"] for r in session.run("CALL apoc.trigger.show('neo4j')")]
+            if len(nombres) >= TOTAL_TRIGGERS:
+                break
+            time.sleep(2)
+        else:
+            raise RuntimeError("Faltan triggers: revisa `docker compose logs usuarios`")
         for nombre in nombres:
             session.run(f"CALL apoc.trigger.{accion}('neo4j', $nombre)", nombre=nombre).consume()
-    if nombres:
-        time.sleep(2)  # APOC tarda un momento en aplicar el cambio
-
-
-def cargar(session: Session, ds: dict[str, list[dict]]) -> None:
-    for clave, consulta in CARGAS:
-        filas = ds[clave]
-        for i in range(0, len(filas), TAMANO_LOTE):
-            session.run(consulta, rows=filas[i:i + TAMANO_LOTE]).consume()
-        print(f"  {clave:<26}{len(filas):>6}", flush=True)
+    time.sleep(2)  # APOC tarda un momento en aplicar el cambio
 
 
 def estadisticas(session: Session) -> tuple[dict[str, int], dict[str, int]]:
